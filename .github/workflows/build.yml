@@ -13,12 +13,21 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y gcc-arm-linux-gnueabihf bison flex build-essential bc wget git
+        sudo apt-get install -y bison flex build-essential bc wget git xz-utils
+
+    - name: Get Toolchain
+      run: |
+        # Descargar el compilador que el script de fgarancini espera encontrar
+        wget https://developer.arm.com/-/media/Files/downloads/gnu-a/10.3-2021.07/binrel/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf.tar.xz
+        tar -xf gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf.tar.xz
+        # Moverlo a la carpeta que el script busca
+        mv gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf ./gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf
 
     - name: Compile U-Boot
       run: |
-        # El script de fgarancini hace todo: descarga MollySophia, parchea y compila
         chmod +x scripts/build_uboot.sh
+        # Exportamos la ruta para que el script lo encuentre
+        export PATH=$PWD/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf/bin:$PATH
         THRESHOLD=1 ./scripts/build_uboot.sh
 
     - name: Upload Artifact
