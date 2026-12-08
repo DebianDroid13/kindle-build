@@ -7,31 +7,42 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-    - name: Checkout repository
+    - name: Checkout fgarancini repo
       uses: actions/checkout@v4
+      with:
+        repository: 'fgarancini/kindle-kt3-sy69jl-recovery'
+        ref: 'main'
 
     - name: Install dependencies
       run: |
         sudo apt-get update
         sudo apt-get install -y bison flex build-essential bc wget git xz-utils
 
-    - name: Get Toolchain
+    - name: Download and setup toolchain
       run: |
-        # Descargar el compilador que el script de fgarancini espera encontrar
         wget https://developer.arm.com/-/media/Files/downloads/gnu-a/10.3-2021.07/binrel/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf.tar.xz
         tar -xf gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf.tar.xz
-        # Moverlo a la carpeta que el script busca
-        mv gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf ./gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf
+        echo "$PWD/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf/bin" >> $GITHUB_PATH
 
     - name: Compile U-Boot
       run: |
-        chmod +x scripts/build_uboot.sh
-        # Exportamos la ruta para que el script lo encuentre
-        export PATH=$PWD/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf/bin:$PATH
-        THRESHOLD=1 ./scripts/build_uboot.sh
+        # Descargamos el código fuente de MollySophia explícitamente
+        git clone https://github.com/MollySophia/imx6_android_u-boot_kindle.git u-boot-src
+        cd u-boot-src
+        
+        # Aplicamos los parches manualmente (por si el script de fgarancini falla)
+        sed -i 's/#define LP_FASTBOOT_THRESHOLD.*15/#define LP_FASTBOOT_THRESHOLD 600/' board/freescale/mx6sl_heisenberg/pmic_rohm.c
+        
+        cp include/linux/compiler-gcc4.h include/linux/compiler-gcc10.h
+        grep -rl '^extern inline' --include=*.h . | xargs sed -i 's/^extern inline/static inline/'
+        grep -rlE '^(void|int|ulong|unsigned long) +inline +__' --include=*.c common drivers lib net fs disk arch/arm board/freescale api | xargs sed -i -E 's/^(void|int|ulong|unsigned long) +inline +__/\1 __/'
+        
+        # Compilamos usando el toolchain que descargamos
+        make ARCH=arm CROSS_COMPILE=arm-none-linux-gnueabihf- mx6sl_heisenberg_config
+        make ARCH=arm CROSS_COMPILE=arm-none-linux-gnueabihf- -j4
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
         name: u-boot-kt3
-        path: u-boot.imx
+        path: u-boot-src/u-boot.imx
