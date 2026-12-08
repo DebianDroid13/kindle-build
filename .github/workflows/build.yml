@@ -1,0 +1,28 @@
+name: Build U-Boot KT3 (Final)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-arm-linux-gnueabihf bison flex build-essential bc wget git
+
+    - name: Compile U-Boot
+      run: |
+        # El script de fgarancini hace todo: descarga MollySophia, parchea y compila
+        chmod +x scripts/build_uboot.sh
+        THRESHOLD=1 ./scripts/build_uboot.sh
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: u-boot-kt3
+        path: u-boot.imx
